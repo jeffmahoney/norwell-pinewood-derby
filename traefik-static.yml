@@ -1,0 +1,36 @@
+log:
+  level: DEBUG
+api:
+  dashboard: true
+accessLog: {}
+          
+providers:
+  docker:
+    exposedByDefault: false
+  file: 
+    filename: "/etc/traefik/traefik-dynamic.yml"
+    watch: true
+        
+entryPoints:
+  web:
+    address: ":80"
+  webtls: 
+    address: ":443"
+    
+certificatesResolvers:
+  dnsResolver:
+    acme: 
+      dnsChallenge:
+        provider: "rfc2136"
+        disablePropagationCheck: true
+      email: jeffm@jeffm.io
+      storage: /certs/acme.json
+#      caServer: "https://acme-staging-v02.api.letsencrypt.org/directory"
+  localResolver:
+    acme:
+      email: jeffm@jeffm.io
+      caServer: "https://derby-server.lan:9000/acme/local/directory"
+      storage: /certs/acme.json
+      #httpChallenge:
+      #  entryPoint: web
+      tlsChallenge: true

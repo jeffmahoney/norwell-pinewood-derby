@@ -1,0 +1,3 @@
+[submodule "derbynet"]
+	path = derbynet
+	url = https://github.com/jeffmahoney/derbynet

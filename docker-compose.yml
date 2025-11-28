@@ -1,0 +1,93 @@
+configs:
+  traefik-dynamic:
+    file: ./traefik-dynamic.yml
+  traefik-static:
+    file: ./traefik-static.yml
+volumes:
+  traefik-certs:
+  step:
+    external: true
+
+services:
+  derbynet:
+    image: jeffpiazza/derbynet_server:latest
+    healthcheck:
+      test: wget -O /dev/null -q http://localhost/index.php
+      interval: 60s
+      timeout: 30s
+      retries: 3
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+      - ./data:/var/lib/derbynet
+      - ./src/derbynet/website:/var/www/html
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.derbynet.rule: "Host(`${DERBYNET_HOSTNAME}`)"
+      traefik.http.routers.derbynet.entrypoints: web
+      traefik.http.routers.derbynet.middlewares: https_redirect
+      traefik.http.routers.derbynettls.rule: "Host(`${DERBYNET_HOSTNAME}`)"
+      traefik.http.routers.derbynettls.entrypoints: webtls
+      traefik.http.routers.derbynettls.tls: true
+      traefik.http.routers.derbynettls.tls.certresolver: dnsResolver
+      traefik.http.routers.vpn.rule: "Host(`${DERBYNET_VPN_HOSTNAME}`)"
+      traefik.http.routers.vpn.entrypoints: web
+      traefik.http.routers.vpn.middlewares: https_redirect
+      traefik.http.routers.vpntls.rule: "Host(`${DERBYNET_VPN_HOSTNAME}`)"
+      traefik.http.routers.vpntls.entrypoints: webtls
+      traefik.http.routers.vpntls.tls: true
+      traefik.http.routers.vpntls.tls.certresolver: dnsResolver
+      traefik.http.middlewares.https_redirect.redirectscheme.scheme: https
+      traefik.http.middlewares.https_redirect.redirectscheme.permanent: true
+      traefik.http.services.frontend.loadbalancer.server.port: 80
+      traefik.http.services.frontend.loadbalancer.passhostheader: true
+    restart:
+      unless-stopped
+
+  timer:
+    build:
+      context: src/derbynet
+      dockerfile: installer/docker/Dockerfile.timer
+    depends_on:
+      derbynet:
+        condition: service_healthy
+    command: -insecure -legacy -d SuperTimerIILegacy -u Timer -p timer -n /dev/ttyUSB0 -debug-io -no-gate-watcher http://derbynet
+    volumes:
+      - /etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro
+    devices:
+      - "${PORT}:/dev/ttyUSB0"
+    restart:
+      unless-stopped
+
+  traefik:
+    image: traefik:v3.1
+    env_file: ".env"
+    configs:
+      - source: traefik-dynamic
+        target: /etc/traefik/traefik-dynamic.yml
+      - source: traefik-static
+        target: /etc/traefik/traefik.yml
+    depends_on:
+      step-ca:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - traefik-certs:/certs
+      - /etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro
+    restart: unless-stopped
+  step-ca:
+    image: smallstep/step-ca:latest
+    user: "1001"
+    volumes:
+      - step:/home/step
+      - /etc/ssl/certs:/etc/ssl/certs
+    ports:
+      - 9000:9000
+    healthcheck:
+      test: [ "CMD", "curl", "-k", "https://localhost:9000/health" ]
+      timeout: 30s
+      interval: 10s
+      retries: 6
+    restart: unless-stopped
