@@ -1,3 +1,4 @@
+ping: true
 log:
   level: DEBUG
 api:
@@ -23,14 +24,17 @@ certificatesResolvers:
       dnsChallenge:
         provider: "rfc2136"
         disablePropagationCheck: true
-      email: jeffm@jeffm.io
+      email: your@email.com
       storage: /certs/acme.json
 #      caServer: "https://acme-staging-v02.api.letsencrypt.org/directory"
   localResolver:
     acme:
-      email: jeffm@jeffm.io
-      caServer: "https://derby-server.lan:9000/acme/local/directory"
+      email: traefik@step-ca.lan
+      caServer: "https://step-ca:9000/acme/acme/directory"
+      caCertificates:
+        - "/step-certs/root_ca.crt"
+        - "/step-certs/intermediate_ca.crt"
       storage: /certs/acme.json
-      #httpChallenge:
-      #  entryPoint: web
-      tlsChallenge: true
+      #tlsChallenge: {}
+      httpChallenge:
+        entryPoint: web

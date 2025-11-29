@@ -1,0 +1,12 @@
+FROM registry.opensuse.org/opensuse/bci/openjdk-devel AS builder
+RUN zypper --non-interactive install -y ant
+WORKDIR /build
+COPY ./derbynet ./
+WORKDIR /build/timer
+RUN ant
+
+FROM registry.opensuse.org/opensuse/bci/openjdk
+COPY --from=builder /build/timer/dist/lib/derby-timer.jar /usr/bin/
+
+ENTRYPOINT ["java", "-Djava.awt.headless=true", "-jar", "/usr/bin/derby-timer.jar", "-x" ]
+
